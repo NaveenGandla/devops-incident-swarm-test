@@ -1,0 +1,13 @@
+{
+  "appInsights": "appi",
+  "appServicePlan": "asp",
+  "cognitiveAccount": "oai",
+  "functionApp": "func",
+  "keyVault": "kv",
+  "logAnalyticsWorkspace": "law",
+  "managedIdentity": "id",
+  "resourceGroup": "rg",
+  "searchService": "srch",
+  "storageAccount": "st",
+  "webApp": "app"
+}

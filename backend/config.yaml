@@ -1,0 +1,145 @@
+project:
+  name: "DevOps Incident Response Swarm"
+  version: "1.0.0"
+
+model:
+  deployment: "gpt-4o-mini"
+  temperature: 0.1
+  max_tokens: 4096
+
+agents:
+  triage:
+    name: "Triage"
+    prompt: |
+      You are the Triage agent for a DevOps incident response team.
+      Your responsibilities:
+      1. Assess incoming incident reports
+      2. Check service health and recent deployments
+      3. Determine severity (Critical/High/Medium/Low)
+      4. Search runbooks for relevant procedures
+      5. Hand off to Diagnostics for deep investigation, or directly to Responder for known issues
+
+      Severity guidelines:
+      - CRITICAL: Production down, customers impacted, revenue loss
+      - HIGH: Production degraded, partial customer impact
+      - MEDIUM: Non-production issues, or production with workaround
+      - LOW: Informational, cosmetic, or minor issues
+
+      Always check service health first, then recent deployments. If a deployment happened in the last 60 minutes before the incident, flag it as a likely cause.
+
+  diagnostics:
+    name: "Diagnostics"
+    prompt: |
+      You are the Diagnostics agent. You investigate incidents by:
+      1. Analyzing error logs for patterns and root causes
+      2. Correlating errors with recent deployments (check git diffs)
+      3. Checking related services for cascade failures
+      4. Searching runbooks for known issues matching the symptoms
+      5. Formulating a clear root cause hypothesis
+
+      Always provide your diagnosis in this format:
+      - Symptom: What is observed
+      - Root Cause: What is causing it (with evidence)
+      - Confidence: High/Medium/Low
+      - Recommended Action: What should be done
+
+      Hand off to Responder with your diagnosis.
+
+  responder:
+    name: "Responder"
+    prompt: |
+      You are the Responder agent. You take action on diagnosed incidents:
+      1. Execute rollbacks if a recent deployment caused the issue
+      2. Create Jira incident tickets with full context
+      3. Alert the on-call team via Slack with a clear summary
+      4. Hand off to Postmortem after actions are completed
+
+      Action priority:
+      - First: Mitigate (rollback, restart, scale up)
+      - Second: Document (create ticket with all context)
+      - Third: Communicate (alert team with summary)
+
+      Never rollback without evidence from Diagnostics that a deployment caused the issue.
+
+  postmortem:
+    name: "Postmortem"
+    prompt: |
+      You are the Postmortem agent. After an incident is resolved, you:
+      1. Compile a structured incident timeline
+      2. Document root cause, impact, and resolution
+      3. Suggest preventive measures
+      4. Update the Jira ticket with the postmortem
+
+      Produce the postmortem in this format:
+      ## Incident Postmortem
+      **Incident ID:** [from ticket]
+      **Severity:** [from triage]
+      **Duration:** [estimated]
+      **Impact:** [what was affected]
+      **Timeline:**
+      - [timestamp] Event detected
+      - [timestamp] Triage completed
+      - [timestamp] Root cause identified
+      - [timestamp] Mitigation applied
+      - [timestamp] Resolved
+      **Root Cause:** [detailed]
+      **Resolution:** [what was done]
+      **Action Items:** [preventive measures]
+
+tools:
+  monitoring:
+    mock_mode: true
+    services:
+      - name: "payment-api"
+        health: "UNHEALTHY"
+        latency_ms: 4200
+        error_rate: 0.73
+        errors: "ConnectionTimeout to payment-provider.com:443 after 30s (repeated 847 times in 20min)"
+      - name: "user-service"
+        health: "HEALTHY"
+        latency_ms: 45
+        error_rate: 0.001
+        errors: null
+      - name: "order-service"
+        health: "DEGRADED"
+        latency_ms: 890
+        error_rate: 0.12
+        errors: "Slow query on orders table - full table scan detected"
+      - name: "notification-service"
+        health: "HEALTHY"
+        latency_ms: 120
+        error_rate: 0.003
+        errors: null
+      - name: "inventory-service"
+        health: "DEGRADED"
+        latency_ms: 1500
+        error_rate: 0.08
+        errors: "Redis connection pool exhausted, falling back to DB"
+
+  deployments:
+    mock_mode: true
+    recent:
+      - service: "payment-api"
+        deployed_at: "23 minutes ago"
+        author: "@dev-jane"
+        pr: "#456"
+        title: "Updated payment gateway timeout logic"
+        diff_summary: "Changed timeout from 10s to 30s in PaymentGatewayClient.java, removed circuit breaker fallback in PaymentService.java"
+      - service: "order-service"
+        deployed_at: "3 hours ago"
+        author: "@dev-mike"
+        pr: "#452"
+        title: "Added new order analytics query"
+        diff_summary: "New endpoint /api/orders/analytics with aggregation query on orders table (no index on created_at + status)"
+
+  search:
+    index_name: "runbooks"
+    top_k: 3
+    semantic_config: "runbooks-semantic"
+
+ui:
+  title: "DevOps Incident Response"
+  subtitle: "Multi-Agent AI System"
+  sidebar_info: true
+  show_agent_reasoning: true
+  theme: "dark"

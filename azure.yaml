@@ -1,0 +1,24 @@
+name: devops-incident-swarm
+metadata:
+  template: devops-incident-swarm
+services:
+  web:
+    project: ./src
+    language: python
+    host: appservice
+  api:
+    project: ./src/function
+    language: python
+    host: function
+hooks:
+  postprovision:
+    posix:
+      shell: sh
+      run: |
+        echo "Indexing runbooks into Azure AI Search..."
+        python scripts/index_runbooks.py
+    windows:
+      shell: pwsh
+      run: |
+        Write-Host "Indexing runbooks into Azure AI Search..."
+        python scripts/index_runbooks.py
